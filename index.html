@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rozsadzanie gości</title>
+<style>
+:root{--bg:#f6f3ee;--panel:#fff;--ink:#2a2622;--muted:#8a8178;--line:#e4ddd3;--accent:#9c6b3f;--accent2:#e9dccb;--table:#d9c3a5;--seat:#fbf8f4;--ok:#5d8a5a;--sel:#2f6fd6}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 18px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header h1{font-size:18px;margin:0 auto 0 0;font-weight:650}
+.stat{color:var(--muted);font-size:14px}
+button{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.small{padding:2px 8px;font-size:13px}
+main{display:grid;grid-template-columns:300px 1fr;gap:18px;padding:18px;align-items:start}
+aside{display:flex;flex-direction:column;gap:14px;position:sticky;top:70px;max-height:calc(100vh - 88px);overflow:auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card h2{font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 10px;font-weight:600}
+textarea{width:100%;min-height:110px;font:inherit;border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical}
+label{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:14px}
+select,input[type=number],input[type=text]{font:inherit;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff}
+input[type=number]{width:70px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#pool{min-height:60px;display:flex;flex-wrap:wrap;gap:6px;padding:8px;border:2px dashed var(--line);border-radius:10px;transition:.15s}
+#pool.over{border-color:var(--accent);background:var(--accent2)}
+#pool .empty{color:var(--muted);font-size:13px}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--accent2);border:1px solid #d8c4ab;border-radius:999px;padding:4px 6px 4px 10px;font-size:14px;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none}
+.chip .x{border:0;background:none;padding:0 4px;color:var(--muted);font-size:15px;cursor:pointer}
+.chip.selected,.seat .name.selected{outline:3px solid var(--sel)}
+#tables{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+.tcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px 14px}
+.thead{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+.thead .tname{font-weight:650;font-size:15px;border:1px solid transparent;border-radius:6px;padding:2px 6px;width:140px;background:transparent}
+.thead .tname:focus{border-color:var(--line);background:#fff}
+.thead .cnt{color:var(--muted);font-size:13px;margin-right:auto}
+.tbody{position:relative;margin:0 auto}
+.tshape{position:absolute;background:var(--table);border:2px solid #c5a985;display:flex;align-items:center;justify-content:center;color:#7a5c3a;font-weight:600;font-size:13px;text-align:center}
+.tshape.round{border-radius:50%}
+.tshape.rect{border-radius:10px}
+.seat{position:absolute;width:84px;height:36px;margin:-18px 0 0 -42px;border-radius:10px;background:var(--seat);border:2px dashed #cdbfae;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted);transition:background .12s,border-color .12s}
+.seat.filled{border-style:solid;border-color:var(--ok);background:#eef5ec;color:var(--ink)}
+.seat.over{border-color:var(--sel);background:#e3ecfb}
+.seat.target{border-color:var(--sel)}
+.seat .name{width:100%;height:100%;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 4px;border-radius:8px;line-height:1.1;overflow:hidden;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;font-size:12.5px;font-weight:500}
+.ghost{position:fixed;pointer-events:none;z-index:100;background:var(--accent);color:#fff;padding:6px 12px;border-radius:999px;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.25);transform:translate(-50%,-130%)}
+.hint{font-size:12.5px;color:var(--muted);margin-top:8px}
+#printlist{display:none}
+section{min-width:0}
+.tcard{max-width:100%;overflow-x:auto}
+@media (max-width:760px){main{grid-template-columns:minmax(0,1fr);padding:10px}header{position:static}aside{position:static;max-height:none}#tables{justify-content:center}header{padding:10px}}
+@media print{
+  header .btns,aside,.thead button,.thead select,.thead label,.hint{display:none!important}
+  header{position:static;border:0}
+  body{background:#fff}
+  main{display:block;padding:0}
+  .tcard{break-inside:avoid;border-color:#bbb}
+  .seat{border-style:solid!important}
+  .thead .tname{border:0}
+  #printlist{display:block;margin-top:20px;columns:3;font-size:13px;break-before:page}
+  #printlist h3{margin:0 0 4px;font-size:14px}
+  #printlist div{break-inside:avoid;margin-bottom:12px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>🪑 Rozsadzanie gości</h1>
+  <span class="stat" id="stat"></span>
+  <span class="stat" id="saved" style="color:var(--ok)"></span>
+  <span class="btns row">
+    <button class="primary" onclick="exportPdf()">📄 Pobierz PDF</button>
+    <button onclick="window.print()">🖨 Drukuj</button>
+    <button onclick="exportTxt()">⬇ Lista .txt</button>
+    <button onclick="exportJson()">⬇ Zapis .json</button>
+    <button onclick="document.getElementById('imp').click()">⬆ Wczytaj</button>
+    <input type="file" id="imp" accept=".json" hidden onchange="importJson(this)">
+    <button onclick="resetAll()">Wyczyść</button>
+  </span>
+</header>
+<main>
+<aside>
+  <div class="card">
+    <h2>Goście</h2>
+    <textarea id="names" placeholder="Wklej osoby – po jednej w linii"></textarea>
+    <div class="row" style="margin-top:8px"><button class="primary" onclick="addNames()">Dodaj do listy</button></div>
+  </div>
+  <div class="card">
+    <h2>Bez miejsca (<span id="poolcnt">0</span>)</h2>
+    <div id="pool"></div>
+    <div class="hint">Przeciągnij osobę na krzesło. Na telefonie: stuknij osobę, potem krzesło. Upuść tutaj, żeby odpiąć.</div>
+  </div>
+  <div class="card">
+    <h2>Nowy stół</h2>
+    <label>Kształt <select id="nShape" onchange="$('nEndsL').style.display=this.value==='rect'?'':'none'"><option value="rect">prostokątny</option><option value="round">okrągły</option></select></label>
+    <label>Liczba osób <input type="number" id="nSeats" value="8" min="1" max="40"></label>
+    <label id="nEndsL"><input type="checkbox" id="nEnds"> krzesła też na szczytach (z przodu i z tyłu)</label>
+    <button class="primary" onclick="addTable()">+ Dodaj stół</button>
+  </div>
+</aside>
+<section>
+  <div id="tables"></div>
+  <div id="printlist"></div>
+</section>
+</main>
+<script>
+const KEY='stoly-v1';
+let S, sel=null; // sel = {gid, from}
+const uid=()=>Math.random().toString(36).slice(2,9);
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function sample(){
+  const names=['Anna Kowalska','Jan Kowalski','Maria Nowak','Piotr Nowak','Katarzyna Wiśniewska','Tomasz Wiśniewski','Agnieszka Wójcik','Michał Wójcik','Magdalena Kamińska','Paweł Kamiński','Joanna Lewandowska','Krzysztof Lewandowski','Ewa Zielińska','Marek Zieliński','Barbara Szymańska','Adam Szymański'];
+  return {guests:names.map(n=>({id:uid(),name:n})),tables:[{id:uid(),name:'Stół 1',shape:'rect',seats:8,ends:true},{id:uid(),name:'Stół 2',shape:'round',seats:8,ends:false}],seats:{}};
+}
+function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){} if(!S||!S.guests)S=sample(); if(!S.form)S.form={shape:'rect',seats:8,ends:false}; applyForm();}
+function applyForm(){$('nShape').value=S.form.shape;$('nSeats').value=S.form.seats;$('nEnds').checked=S.form.ends;$('nEndsL').style.display=S.form.shape==='rect'?'':'none'}
+function readForm(){S.form={shape:$('nShape').value,seats:Math.max(1,Math.min(40,+$('nSeats').value||8)),ends:$('nEnds').checked}}
+function save(){
+  readForm();
+  try{localStorage.setItem(KEY,JSON.stringify(S));const ok=JSON.parse(localStorage.getItem(KEY));if(!ok)throw 0;
+    $('saved').style.color='var(--ok)';$('saved').textContent='✓ Zapisano '+new Date().toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'});}
+  catch(e){$('saved').style.color='#b5532f';$('saved').textContent='⚠ Przeglądarka nie zapisuje – użyj „Zapis .json”';}
+}
+['nShape','nSeats','nEnds'].forEach(id=>document.getElementById(id).addEventListener('change',save));
+addEventListener('beforeunload',save);
+const gName=id=>(S.guests.find(g=>g.id===id)||{}).name||'?';
+const seatOf=gid=>Object.keys(S.seats).find(k=>S.seats[k]===gid);
+
+function addNames(){
+  const have=new Set(S.guests.map(g=>g.name.toLowerCase()));
+  $('names').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).forEach(n=>{
+    if(!have.has(n.toLowerCase())){S.guests.push({id:uid(),name:n});have.add(n.toLowerCase())}
+  });
+  $('names').value='';save();render();
+}
+function delGuest(gid){const k=seatOf(gid);if(k)delete S.seats[k];S.guests=S.guests.filter(g=>g.id!==gid);save();render()}
+function addTable(){
+  const n=Math.max(1,Math.min(40,+$('nSeats').value||1));
+  S.tables.push({id:uid(),name:'Stół '+(S.tables.length+1),shape:$('nShape').value,seats:n,ends:$('nShape').value==='rect'&&$('nEnds').checked});
+  save();render();
+}
+function trimSeats(t){Object.keys(S.seats).forEach(k=>{const [tid,i]=k.split(':');if(tid===t.id&&+i>=t.seats)delete S.seats[k]})}
+function updTable(id,patch){const t=S.tables.find(t=>t.id===id);Object.assign(t,patch);t.seats=Math.max(1,Math.min(40,t.seats));trimSeats(t);save();render()}
+function delTable(id){if(!confirm('Usunąć stół? Osoby wrócą na listę.'))return;Object.keys(S.seats).forEach(k=>{if(k.startsWith(id+':'))delete S.seats[k]});S.tables=S.tables.filter(t=>t.id!==id);save();render()}
+function resetAll(){if(!confirm('Wyczyścić wszystko i wczytać przykład?'))return;S=sample();save();render()}
+
+// --- layout ---
+const SW=92,SH=44; // seat slot
+function layout(t){
+  const n=t.seats,pts=[];let W,H,shape;
+  if(t.shape==='round'){
+    const R=Math.max(55,(n*SW*0.95)/(2*Math.PI)-20), rad=a=>R+26+Math.abs(Math.cos(a))*24;
+    W=2*(R+50)+SW;H=2*(R+26)+SH+4; const cx=W/2,cy=H/2;
+    shape={x:cx-R,y:cy-R,w:2*R,h:2*R};
+    for(let i=0;i<n;i++){const a=-Math.PI/2+i*2*Math.PI/n,r=rad(a);pts.push([cx+r*Math.cos(a),cy+r*Math.sin(a)])}
+  }else{
+    const ends=t.ends&&n>=3?2:(t.ends&&n>=1?Math.min(n,2):0);
+    const side=n-ends, top=Math.ceil(side/2), bot=side-top, cols=Math.max(top,1);
+    const tw=cols*SW, th=70, padX=ends?SW+6:10, padY=SH+8;
+    W=tw+2*padX;H=th+2*padY;shape={x:padX,y:padY,w:tw,h:th};
+    for(let i=0;i<top;i++)pts.push([padX+SW*(i+.5)+(cols-top)*SW/2,padY-SH/2-2]);
+    if(ends>=1)pts.push([padX+tw+SW/2+2,padY+th/2]);
+    for(let i=bot-1;i>=0;i--)pts.push([padX+SW*(i+.5)+(cols-bot)*SW/2,padY+th+SH/2+2]);
+    if(ends>=2)pts.push([padX-SW/2-2,padY+th/2]);
+  }
+  return {W,H,shape,pts};
+}
+
+function render(){
+  // pool
+  const pool=$('pool'),un=S.guests.filter(g=>!seatOf(g.id));
+  pool.innerHTML=un.length?un.map(g=>`<span class="chip${sel&&sel.gid===g.id?' selected':''}" data-gid="${g.id}">${esc(g.name)}<button class="x" data-del="${g.id}" title="Usuń">×</button></span>`).join(''):'<span class="empty">Wszyscy mają miejsce 🎉</span>';
+  $('poolcnt').textContent=un.length;
+  const total=S.tables.reduce((a,t)=>a+t.seats,0),seated=S.guests.length-un.length;
+  $('stat').textContent=`${seated}/${S.guests.length} gości usadzonych · ${total} ${pl(total,'miejsce','miejsca','miejsc')} · ${S.tables.length} ${pl(S.tables.length,'stół','stoły','stołów')}`;
+  // tables
+  $('tables').innerHTML=S.tables.map(t=>{
+    const L=layout(t),filled=[...Array(t.seats).keys()].filter(i=>S.seats[t.id+':'+i]).length;
+    return `<div class="tcard" data-tid="${t.id}">
+      <div class="thead">
+        <input class="tname" value="${esc(t.name)}" onchange="updTable('${t.id}',{name:this.value})">
+        <span class="cnt">${filled}/${t.seats}</span>
+        <select onchange="updTable('${t.id}',{shape:this.value})"><option value="rect"${t.shape==='rect'?' selected':''}>prostokąt</option><option value="round"${t.shape==='round'?' selected':''}>okrągły</option></select>
+        <button class="small" onclick="updTable('${t.id}',{seats:${t.seats-1}})">−</button>
+        <button class="small" onclick="updTable('${t.id}',{seats:${t.seats+1}})">+</button>
+        ${t.shape==='rect'?`<label style="margin:0"><input type="checkbox"${t.ends?' checked':''} onchange="updTable('${t.id}',{ends:this.checked})">szczyty</label>`:''}
+        <button class="small" title="Usuń stół" onclick="delTable('${t.id}')">🗑</button>
+      </div>
+      <div class="tbody" style="width:${L.W}px;height:${L.H}px">
+        <div class="tshape ${t.shape}" style="left:${L.shape.x}px;top:${L.shape.y}px;width:${L.shape.w}px;height:${L.shape.h}px">${esc(t.name)}</div>
+        ${L.pts.map(([x,y],i)=>{const k=t.id+':'+i,g=S.seats[k];
+          return `<div class="seat${g?' filled':''}${sel&&!g?' target':''}" data-seat="${k}" style="left:${x}px;top:${y}px">${g?`<div class="name${sel&&sel.gid===g?' selected':''}" data-gid="${g}">${esc(gName(g))}</div>`:i+1}</div>`}).join('')}
+      </div></div>`;
+  }).join('')||'<div class="card">Dodaj pierwszy stół po lewej.</div>';
+  fitTables();
+  // print list
+  $('printlist').innerHTML=S.tables.map(t=>`<div><h3>${esc(t.name)}</h3>${[...Array(t.seats).keys()].map(i=>{const g=S.seats[t.id+':'+i];return `${i+1}. ${g?esc(gName(g)):'—'}`}).join('<br>')}</div>`).join('')+(un.length?`<div><h3>Bez miejsca</h3>${un.map(g=>esc(g.name)).join('<br>')}</div>`:'');
+}
+
+function fitTables(){document.querySelectorAll('.tbody').forEach(b=>{b.style.zoom='';const av=b.parentElement.clientWidth-24,w=b.offsetWidth;if(w>av)b.style.zoom=(av/w).toFixed(3)})}
+addEventListener('resize',fitTables);
+
+// --- move logic ---
+function place(gid,target){ // target: seat key or 'pool'
+  const from=seatOf(gid);
+  if(target==='pool'){if(from)delete S.seats[from]}
+  else{
+    if(from===target)return;
+    const occ=S.seats[target];
+    if(from)delete S.seats[from];
+    if(occ&&from)S.seats[from]=occ; // zamiana miejsc
+    S.seats[target]=gid;
+  }
+  save();render();
+}
+
+// --- pointer drag (mysz + dotyk) ---
+let drag=null;
+document.addEventListener('pointerdown',e=>{
+  if(e.target.closest('.x'))return;
+  const el=e.target.closest('[data-gid]');if(!el||e.button>0)return;
+  drag={gid:el.dataset.gid,x:e.clientX,y:e.clientY,moved:false,ghost:null,over:null};
+});
+document.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;
+  if(!drag.moved){drag.moved=true;drag.ghost=document.createElement('div');drag.ghost.className='ghost';drag.ghost.textContent=gName(drag.gid);document.body.appendChild(drag.ghost)}
+  e.preventDefault();
+  const ey=e.clientY,vh=innerHeight;if(ey<60)scrollBy(0,-14);else if(ey>vh-60)scrollBy(0,14);
+  drag.ghost.style.left=e.clientX+'px';drag.ghost.style.top=e.clientY+'px';
+  const t=dropTarget(e.clientX,e.clientY);
+  if(drag.over&&drag.over!==t)drag.over.classList.remove('over');
+  if(t)t.classList.add('over');drag.over=t;
+},{passive:false});
+function dropTarget(x,y){const el=document.elementFromPoint(x,y);return el&&(el.closest('[data-seat]')||el.closest('#pool'))}
+function endDrag(e){
+  if(!drag)return;const d=drag;drag=null;
+  if(d.ghost)d.ghost.remove();if(d.over)d.over.classList.remove('over');
+  if(!d.moved){ // tap = zaznacz
+    sel=sel&&sel.gid===d.gid?null:{gid:d.gid};render();return;
+  }
+  const t=dropTarget(e.clientX,e.clientY);sel=null;
+  if(t)place(d.gid,t.id==='pool'?'pool':t.dataset.seat);else render();
+}
+document.addEventListener('pointerup',endDrag);
+document.addEventListener('pointercancel',()=>{if(drag){drag.ghost&&drag.ghost.remove();drag.over&&drag.over.classList.remove('over');drag=null}});
+document.addEventListener('click',e=>{
+  const x=e.target.closest('[data-del]');if(x){delGuest(x.dataset.del);return}
+  if(!sel||e.target.closest('[data-gid]'))return;
+  const seat=e.target.closest('[data-seat]');
+  if(seat){const g=sel.gid;sel=null;place(g,seat.dataset.seat)}
+  else if(e.target.closest('#pool')){const g=sel.gid;sel=null;place(g,'pool')}
+});
+
+// --- eksport ---
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function exportJson(){download('rozsadzenie.json',JSON.stringify(S,null,2),'application/json')}
+function exportTxt(){
+  let s=S.tables.map(t=>t.name+'\n'+[...Array(t.seats).keys()].map(i=>`  ${i+1}. ${S.seats[t.id+':'+i]?gName(S.seats[t.id+':'+i]):'—'}`).join('\n')).join('\n\n');
+  const un=S.guests.filter(g=>!seatOf(g.id));if(un.length)s+='\n\nBez miejsca:\n'+un.map(g=>'  '+g.name).join('\n');
+  download('rozsadzenie.txt',s,'text/plain')
+}
+function importJson(inp){const f=inp.files[0];if(!f)return;f.text().then(t=>{const d=JSON.parse(t);if(!d.guests||!d.tables)throw 0;S=d;S.seats=S.seats||{};save();render()}).catch(()=>alert('Nieprawidłowy plik'));inp.value=''}
+
+// --- PDF (bez bibliotek): rysowanie na canvasie A4 300dpi + minimalny zapis PDF ---
+const PW=3508,PH=2480,PM=150,FONT='-apple-system,"Segoe UI",Helvetica,Arial,sans-serif';
+function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function wrapFit(c,text,maxW,maxH,size,weight){ // zwraca linie i rozmiar czcionki
+  for(let fs=size;fs>=size*0.45;fs-=1){
+    c.font=`${weight} ${fs}px ${FONT}`;
+    const words=text.split(/\s+|(?<=-)/),lines=[];let cur='';
+    for(const w of words){const t=cur?cur+(cur.endsWith('-')?'':' ')+w:w;if(c.measureText(t).width<=maxW||!cur)cur=t;else{lines.push(cur);cur=w}}
+    lines.push(cur);
+    if(lines.length*fs*1.15<=maxH&&lines.every(l=>c.measureText(l).width<=maxW))return{lines,fs};
+  }
+  const fs=size*0.45;c.font=`${weight} ${fs}px ${FONT}`;let t=text;while(t.length>1&&c.measureText(t+'…').width>maxW)t=t.slice(0,-1);return{lines:[t+'…'],fs};
+}
+function drawText(c,text,cx,cy,maxW,maxH,size,weight,color){
+  const {lines,fs}=wrapFit(c,text,maxW,maxH,size,weight);c.fillStyle=color;c.textAlign='center';c.textBaseline='middle';
+  lines.forEach((l,i)=>c.fillText(l,cx,cy+(i-(lines.length-1)/2)*fs*1.15));
+}
+function packTables(maxW,gap){ // półki
+  const items=S.tables.map(t=>({t,L:layout(t)}));let x=0,y=0,rowH=0,rows=[[]],w=0;
+  for(const it of items){
+    if(x>0&&x+it.L.W>maxW){y+=rowH+gap;x=0;rowH=0;rows.push([])}
+    it.x=x;it.y=y;x+=it.L.W+gap;rowH=Math.max(rowH,it.L.H);w=Math.max(w,x-gap);rows[rows.length-1].push(it);
+  }
+  rows.forEach(r=>{const rw=r.length?r[r.length-1].x+r[r.length-1].L.W:0,rh=Math.max(...r.map(i=>i.L.H));r.forEach(i=>{i.rowW=rw;i.y+= (rh-i.L.H)/2})});
+  return{items,w,h:y+rowH};
+}
+function drawPlan(c,X,Y,W,H){
+  if(!S.tables.length)return;
+  let best=null;
+  for(let s=4;s>=0.2;s*=0.97){const p=packTables(W/s,40);if(p.h*s<=H&&p.w*s<=W){best={p,s};break}}
+  if(!best){const p=packTables(W/0.2,40);best={p,s:Math.min(W/p.w,H/p.h)}}
+  const {p,s}=best,ox=X+(W-p.w*s)/2,oy=Y+(H-p.h*s)/2;
+  c.save();c.translate(ox,oy);c.scale(s,s);
+  for(const it of p.items){
+    const {t,L}=it;c.save();c.translate(it.x+(p.w-it.rowW)/2,it.y);
+    const sh=L.shape;c.fillStyle='#e3cfb2';c.strokeStyle='#b8976c';c.lineWidth=2.5;
+    if(t.shape==='round'){c.beginPath();c.arc(sh.x+sh.w/2,sh.y+sh.h/2,sh.w/2,0,Math.PI*2)}else rr(c,sh.x,sh.y,sh.w,sh.h,10);
+    c.fill();c.stroke();
+    drawText(c,t.name,sh.x+sh.w/2,sh.y+sh.h/2,sh.w-16,sh.h-10,20,'700','#6b4e2e');
+    L.pts.forEach(([x,y],i)=>{
+      const g=S.seats[t.id+':'+i],w=86,h=38;rr(c,x-w/2,y-h/2,w,h,9);
+      c.fillStyle=g?'#ffffff':'#f6f2ec';c.fill();c.lineWidth=g?2:1.5;c.strokeStyle=g?'#7f9c7c':'#cfc3b3';c.setLineDash(g?[]:[5,4]);c.stroke();c.setLineDash([]);
+      if(g)drawText(c,gName(g),x,y,w-8,h-4,14,'600','#2a2622');else drawText(c,String(i+1),x,y,w,h,12,'400','#b0a596');
+    });
+    c.restore();
+  }
+  c.restore();
+}
+function listBlocks(){
+  const b=S.tables.map(t=>({title:t.name,sub:`${[...Array(t.seats).keys()].filter(i=>S.seats[t.id+':'+i]).length}/${t.seats}`,rows:[...Array(t.seats).keys()].map(i=>{const g=S.seats[t.id+':'+i];return [String(i+1),g?gName(g):'—',!g]})}));
+  const un=S.guests.filter(g=>!seatOf(g.id));if(un.length)b.push({title:'Bez miejsca',sub:String(un.length),rows:un.map(g=>['•',g.name,false]),warn:true});
+  return b;
+}
+function measureLists(W,lh){ // układ bloków w kolumnach (każdy blok w najniższej kolumnie)
+  const blocks=listBlocks(),cols=Math.max(1,Math.min(blocks.length,Math.floor(W/560))),cw=W/cols,hs=Array(cols).fill(0),pos=[];
+  blocks.forEach(b=>{const h=lh*1.9+b.rows.length*lh+lh*0.9;const k=hs.indexOf(Math.min(...hs));pos.push({b,col:k,y:hs[k],h});hs[k]+=h});
+  return{pos,cw,h:Math.max(0,...hs)};
+}
+function drawLists(c,X,Y,W,lh){
+  const m=measureLists(W,lh);
+  for(const {b,col,y} of m.pos){
+    const x=X+col*m.cw,w=m.cw-60;let yy=Y+y;
+    c.textAlign='left';c.textBaseline='alphabetic';c.fillStyle=b.warn?'#b5532f':'#6b4e2e';c.font=`700 ${lh*1.05}px ${FONT}`;
+    c.fillText(b.title,x,yy+lh*1.1,w-120);c.textAlign='right';c.fillStyle='#9a8f82';c.font=`500 ${lh*0.8}px ${FONT}`;c.fillText(b.sub,x+w,yy+lh*1.1);
+    c.fillStyle='#d9ccb9';c.fillRect(x,yy+lh*1.45,w,3);yy+=lh*1.9;
+    for(const [n,name,empty] of b.rows){
+      c.textAlign='right';c.fillStyle='#b0a596';c.font=`500 ${lh*0.72}px ${FONT}`;c.fillText(n,x+lh*1.1,yy+lh*0.72);
+      c.textAlign='left';c.fillStyle=empty?'#c4b9ab':'#2a2622';c.font=`${empty?400:500} ${lh*0.78}px ${FONT}`;
+      let t=name;if(c.measureText(t).width>w-lh*1.6){while(t.length>1&&c.measureText(t+'…').width>w-lh*1.6)t=t.slice(0,-1);t+='…'}c.fillText(t,x+lh*1.5,yy+lh*0.72);yy+=lh;
+    }
+  }
+}
+function newPage(title,sub){
+  const cv=document.createElement('canvas');cv.width=PW;cv.height=PH;const c=cv.getContext('2d');
+  c.fillStyle='#fff';c.fillRect(0,0,PW,PH);
+  c.fillStyle='#2a2622';c.textAlign='left';c.textBaseline='alphabetic';c.font=`700 76px ${FONT}`;c.fillText(title,PM,PM+60);
+  c.fillStyle='#8a8178';c.font=`400 40px ${FONT}`;c.textAlign='right';c.fillText(sub,PW-PM,PM+60);
+  c.fillStyle='#9c6b3f';c.fillRect(PM,PM+95,PW-2*PM,5);
+  return{cv,c,top:PM+150};
+}
+function pl(n,a,b,c){return n==1?a:(n%10>=2&&n%10<=4&&(n%100<12||n%100>14))?b:c}
+function buildPages(){
+  const total=S.tables.reduce((a,t)=>a+t.seats,0),un=S.guests.filter(g=>!seatOf(g.id)).length;
+  const sub=`${S.guests.length-un}/${S.guests.length} gości · ${S.tables.length} ${pl(S.tables.length,'stół','stoły','stołów')} · ${total} ${pl(total,'miejsce','miejsca','miejsc')} · ${new Date().toLocaleDateString('pl-PL')}`;
+  const title='Plan sali',W=PW-2*PM,bottom=PH-PM;
+  const p1=newPage(title,sub),avail=bottom-p1.top;
+  let lh=46,m=measureLists(W,lh);
+  // próbuj zmieścić listy pod planem (plan min. 55% wysokości)
+  while(m.h>avail*0.45&&lh>34){lh-=2;m=measureLists(W,lh)}
+  if(m.h<=avail*0.45||!S.tables.length&&m.h<=avail){
+    const planH=avail-m.h-(m.h?70:0);
+    drawPlan(p1.c,PM,p1.top,W,planH);
+    if(m.h){p1.c.fillStyle='#eee6da';p1.c.fillRect(PM,p1.top+planH+30,W,3);drawLists(p1.c,PM,p1.top+planH+70,W,lh)}
+    return[p1.cv];
+  }
+  drawPlan(p1.c,PM,p1.top,W,avail);
+  const pages=[p1.cv];lh=46;m=measureLists(W,lh);
+  while(m.h>avail&&lh>24){lh-=2;m=measureLists(W,lh)}
+  const p2=newPage('Lista gości przy stołach',sub);drawLists(p2.c,PM,p2.top,W,lh);pages.push(p2.cv);
+  return pages;
+}
+function pdfFromCanvases(cvs){ // JPEG w PDF, A4 poziomo
+  const enc=new TextEncoder(),parts=[],offs=[];let len=0;
+  const push=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length};
+  const obj=(n,body)=>{offs[n]=len;push(`${n} 0 obj\n`);body();push('\nendobj\n')};
+  const n=cvs.length,pw=841.89,ph=595.28;
+  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  obj(1,()=>push('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2,()=>push(`<< /Type /Pages /Count ${n} /Kids [${cvs.map((_,i)=>`${3+i*3} 0 R`).join(' ')}] >>`));
+  cvs.forEach((cv,i)=>{
+    const pid=3+i*3,cid=pid+1,iid=pid+2;
+    const b64=cv.toDataURL('image/jpeg',0.93).split(',')[1],bin=atob(b64),img=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)img[k]=bin.charCodeAt(k);
+    const cs=`q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`;
+    obj(pid,()=>push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 ${iid} 0 R >> >> /Contents ${cid} 0 R >>`));
+    obj(cid,()=>push(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+    obj(iid,()=>{push(`<< /Type /XObject /Subtype /Image /Width ${cv.width} /Height ${cv.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`);push(img);push('\nendstream')});
+  });
+  const total=3+n*3,xref=len;
+  push(`xref\n0 ${total}\n0000000000 65535 f \n`+offs.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join(''));
+  push(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts,{type:'application/pdf'});
+}
+function exportPdf(){sel=null;render();const blob=pdfFromCanvases(buildPages());const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='plan-sali.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+
+load();render();
+</script>
+</body>
+</html>
